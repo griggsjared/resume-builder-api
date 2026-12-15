@@ -3341,7 +3341,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "resume-builder-api-rust"
+name = "resume-builder-api"
 version = "0.1.0"
 dependencies = [
  "hex",

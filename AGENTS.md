@@ -1,45 +1,41 @@
-# Laravel for Rust Application
+# Resume Builder API
 
-This is an API-only Laravel for Rust application (ported from the PHP `resume-builder-api`). It has no frontend, sessions, or web routes: clients authenticate with bearer tokens issued at `POST /auth/login` and `POST /auth/register`, and every other route is under the token guard in `src/http/guards.rs`. Routes keep the PHP app's root-level URIs (`/users`, `/subjects/...`, `/auth/...`, `/healthz`) rather than an `/api` prefix.
+API-only Laravel for Rust application. No frontend, sessions, or web routes:
+clients authenticate with bearer tokens issued at `POST /auth/login` and
+`POST /auth/register`, and every other route is under the token guard in
+`src/http/guards.rs`. Routes are at the root (`/users`, `/subjects/...`,
+`/auth/...`, `/healthz`) with no `/api` prefix.
 
-## Project Layout
+## Layout
 
-- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/api.rs` — All route definitions (registered at the root, no `/api` prefix).
-- `src/http/handlers/` — Request handlers organized by resource (`auth.rs`, `users.rs`, `subjects/` with nested `highlights`, `skills`, `employers`, `educations`).
-- `src/http/api_data.rs` — Response DTOs and the shared list query/pagination shape.
-- `src/http/guards.rs` — Bearer-token request guard and token hashing/lookup.
-- `src/services/` — Domain services mirroring the PHP app (`SubjectsService`, `SkillsService`, `EmployersService`, `EducationsService`, `UsersService`, `AccessTokensService`), each with `upsert`/`delete` (and `upsert_highlight`/`delete_highlight` on the parent services). Handlers stay thin: authorize, validate, resolve the effective field values, delegate. Nested-collection sync lives in the services.
-- `src/models/` — Database models, policies, and factories (one file per model).
-- `src/config/` — Application configuration structs.
-- `src/console/` — Console commands.
-- `database/migrations/` — SQL migrations.
-- `tests/` — HTTP feature tests (`#[laravel::test]`), one file per resource.
+- `src/app.rs` — application configuration, migrations, auth, routing, middleware
+- `src/routes/api.rs` — all route definitions
+- `src/http/handlers/` — handlers by resource (`auth`, `users`, `subjects/` with nested highlights, skills, employers, educations)
+- `src/http/api_data.rs` — response DTOs and the shared list/pagination shape
+- `src/http/guards.rs` — bearer-token guard and token hashing/lookup
+- `src/services/` — domain logic (`SubjectsService`, `SkillsService`, `EmployersService`, `EducationsService`, `UsersService`, `AccessTokensService`), each with `upsert`/`delete` (and highlight variants on the parent services); nested-collection sync lives here, handlers stay thin
+- `src/models/` — models, policies, and factories, one file per model
+- `src/config/`, `src/console/` — configuration structs and console commands
+- `database/migrations/`, `database/seeders/` — schema and seed data
+- `tests/` — HTTP feature tests, one file per resource
 
 ## Commands
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
-- Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
-- Lint Rust: `cargo clippy --all-targets`
-- Format Rust: `cargo fmt`
-- Verify all: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
+- `cargo test` — tests (filter by name, e.g. `cargo test subjects`)
+- `cargo run -- <command>` — app commands (`route:list`, `migrate`, `db:seed`, ...)
+- `cargo clippy --all-targets -- -D warnings` and `cargo fmt` — lint and format
 
 ## Conventions
 
-- Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
-- Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
-- Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
-- Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
-- Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+- Read the installed framework docs via the `writing-laravel-rust-apps` skill before using a framework API; don't guess.
+- Match sibling files and existing patterns. Keep a model's factory and policy in its file. Group small sets of events/listeners rather than one file per type.
+- Keep handlers lean and resource-oriented (`index`, `show`, `store`, `update`, `destroy`); use focused sub-resource modules for nested operations.
+- Direct, idiomatic Rust without speculative abstractions. Comments only for a non-obvious *why*.
+- Tests cover app behavior: HTTP feature tests with subsystem fakes, jobs/listeners/scheduled logic tested directly. Don't test framework behavior.
 
 ## Skills
 
-Load the relevant skill under `.agents/skills/` when working on these areas:
-
-- `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
-- `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
-- `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
-- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
-- `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
-- `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
+Load the relevant skill under `.agents/skills/` for the area you're working in:
+`writing-laravel-rust-apps`, `database-and-models`, `validation-and-input`,
+`auth-and-authorization`, `queues-and-workflows`,
+`testing-laravel-rust-apps`, `upgrading-laravel-rust`.
