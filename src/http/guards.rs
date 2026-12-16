@@ -10,6 +10,10 @@ use crate::services::AccessTokensService;
 
 pub const TOKEN_EXPIRATION_SECONDS: i64 = 3600;
 
+// `last_used_at` is only rewritten once it is this old, so most authenticated
+// requests stay read-only instead of paying for a write on every call.
+const LAST_USED_REFRESH_SECONDS: i64 = 60;
+
 #[singleton]
 pub struct ApiTokens;
 
@@ -25,10 +29,14 @@ impl RequestGuard for ApiTokens {
             return Ok(None);
         }
 
-        update!(token {
-            last_used_at: laravel::now()
-        })
-        .await?;
+        let now = laravel::now().timestamp();
+        let stale = token
+            .last_used_at
+            .is_none_or(|last_used| last_used.plus(LAST_USED_REFRESH_SECONDS.seconds()) <= now);
+
+        if stale {
+            update!(token { last_used_at: now }).await?;
+        }
 
         User::find(token.tokenable_id).await
     }

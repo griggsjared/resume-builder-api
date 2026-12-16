@@ -245,8 +245,44 @@ async fn repeated_failed_logins_are_throttled(app: Application) -> laravel::Resu
 }
 
 #[laravel::test]
+async fn last_used_at_is_only_refreshed_when_stale(app: Application) -> laravel::Result<()> {
+    use laravel::model::update;
+
+    let user = User::factory().create().await?;
+    let plain_text = token_for(&user, Some(token_expiry())).await?;
+    let mut token = ApiToken::query().first().await?.expect("a token row");
+
+    app.get("/auth/user").token(&plain_text).await.assert_ok();
+
+    let first_used = stored_last_used(token.id).await?;
+    assert!(first_used.is_some());
+
+    update!(token {
+        last_used_at: laravel::now().minus(1.hours()).timestamp()
+    })
+    .await?;
+
+    let stale = stored_last_used(token.id).await?.expect("stale timestamp");
+    app.get("/auth/user").token(&plain_text).await.assert_ok();
+
+    let refreshed = stored_last_used(token.id).await?.expect("refreshed timestamp");
+    assert!(refreshed > stale);
+
+    app.get("/auth/user").token(&plain_text).await.assert_ok();
+
+    let again = stored_last_used(token.id).await?;
+    assert_eq!(again, Some(refreshed));
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn logout_requires_authentication(app: Application) {
     app.post("/auth/logout").await.assert_unauthorized();
+}
+
+async fn stored_last_used(id: laravel::str::Uuid) -> laravel::Result<Option<Timestamp>> {
+    Ok(ApiToken::find(id).await?.expect("token row").last_used_at)
 }
 
 async fn create_user(_app: &Application, email: &str, password: &str) -> laravel::Result<User> {

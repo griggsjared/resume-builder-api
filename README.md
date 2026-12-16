@@ -18,6 +18,18 @@ cargo run -- db:seed   # creates test@example.com / P@ssw0rd and prints an acces
 cargo run              # serves on http://127.0.0.1:8000
 ```
 
+## Docker
+
+```sh
+docker compose up -d --build   # app on http://127.0.0.1:8000, plus Postgres and the scheduler
+```
+
+The image runs migrations on boot and serves on `$PORT` (default 8000). On
+Railway, set `APP_KEY`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`,
+and `DATABASE_URL` as variables, and add a second service from the same image
+with start command `/app/resume-builder-api schedule:work` for the daily
+token prune.
+
 ## API
 
 - `POST /auth/login` — `{email, password}` → `{access_token, expires_in, type: "bearer"}` (1 hour)
