@@ -1,0 +1,113 @@
+package feature_test
+
+import (
+	"testing"
+
+	"go.laravel.com/model"
+
+	"app/database/factories"
+	"app/handlers/apidata"
+	"app/models"
+	"app/tests"
+)
+
+func TestEducationHighlightsArePaginated(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	basic := client.Create(factories.User.State(factories.Basic).
+		Has(1, factories.Subject.
+			Has(1, factories.Education.Has(5, factories.EducationHighlight, "highlights"), "education"), "subjects"))
+	subject := client.Create(factories.Subject.
+		Has(1, factories.Education.Has(15, factories.EducationHighlight, "highlights"), "education"))
+	basicSubject := basic.Subjects[0]
+
+	rows, err := model.Related[models.Education](&subject, "education").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	education := rows[0]
+
+	basicRows, err := model.Related[models.Education](&basicSubject, "education").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := client.ActingAs(&admin).GetJSON("/subjects/" + subject.ID.String() + "/educations/" + education.ID.String() + "/highlights?page=1&per_page=10").AssertOK().
+		JSON[apidata.Paginated[apidata.HighlightData]]()
+	if body.TotalItems != 15 || body.TotalPages != 2 || body.PreviousPageURL != nil || len(body.Items) != 10 {
+		t.Fatalf("unexpected page: %+v", body)
+	}
+
+	client.ActingAs(&basic).GetJSON("/subjects/" + subject.ID.String() + "/educations/" + education.ID.String() + "/highlights").AssertForbidden()
+
+	body = client.ActingAs(&basic).GetJSON("/subjects/" + basicSubject.ID.String() + "/educations/" + basicRows[0].ID.String() + "/highlights").AssertOK().
+		JSON[apidata.Paginated[apidata.HighlightData]]()
+	if body.TotalItems != 5 || body.TotalPages != 1 {
+		t.Fatalf("unexpected basic page: %+v", body)
+	}
+}
+
+func TestEducationHighlightCRUDAndVisibility(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	basic := client.Create(factories.User.State(factories.Basic).
+		Has(1, factories.Subject.
+			Has(1, factories.Education.Has(1, factories.EducationHighlight, "highlights"), "education"), "subjects"))
+	subject := client.Create(factories.Subject.
+		Has(1, factories.Education.Has(1, factories.EducationHighlight, "highlights"), "education"))
+	basicSubject := basic.Subjects[0]
+
+	rows, err := model.Related[models.Education](&subject, "education").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	basicRows, err := model.Related[models.Education](&basicSubject, "education").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	education := rows[0]
+	basicEducation := basicRows[0]
+
+	highlights, err := model.Related[models.EducationHighlight](&education, "highlights").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	basicHighlights, err := model.Related[models.EducationHighlight](&basicEducation, "highlights").Get(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	highlight := highlights[0]
+	basicHighlight := basicHighlights[0]
+	base := "/subjects/" + subject.ID.String() + "/educations/" + education.ID.String() + "/highlights"
+	basicBase := "/subjects/" + basicSubject.ID.String() + "/educations/" + basicEducation.ID.String() + "/highlights"
+
+	client.ActingAs(&admin).GetJSON(base + "/" + highlight.ID.String()).AssertOK().
+		AssertJSON(map[string]any{"id": highlight.ID.String(), "content": highlight.Content, "sort": highlight.Sort})
+
+	client.ActingAs(&basic).GetJSON(base + "/" + highlight.ID.String()).AssertForbidden()
+
+	client.ActingAs(&basic).PostJSON(base, map[string]any{"content": "Test"}).AssertForbidden()
+
+	client.ActingAs(&admin).PostJSON(base, map[string]any{"content": "Test"}).AssertCreated().
+		AssertJSON(map[string]any{"content": "Test", "sort": 9999})
+
+	client.ActingAs(&basic).PostJSON(basicBase, map[string]any{"content": "Test"}).AssertCreated()
+
+	client.ActingAs(&admin).PutJSON(base+"/"+highlight.ID.String(), map[string]any{"content": "Test", "sort": 1}).AssertOK().
+		AssertJSON(map[string]any{"id": highlight.ID.String(), "content": "Test", "sort": 1})
+
+	client.ActingAs(&basic).PatchJSON(base+"/"+highlight.ID.String(), map[string]any{"content": "Test", "sort": 1}).AssertForbidden()
+	client.ActingAs(&basic).PatchJSON(basicBase+"/"+basicHighlight.ID.String(), map[string]any{"content": "Test", "sort": 1}).AssertOK()
+
+	client.ActingAs(&admin).DeleteJSON(base+"/"+highlight.ID.String(), nil).AssertOK().
+		AssertJSON(map[string]string{"message": "Ok"})
+	client.AssertModelMissing(&highlight)
+
+	client.ActingAs(&basic).DeleteJSON(basicBase+"/"+basicHighlight.ID.String(), nil).AssertOK()
+	client.AssertModelMissing(&basicHighlight)
+}

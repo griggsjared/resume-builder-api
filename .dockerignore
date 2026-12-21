@@ -1,0 +1,7 @@
+.git
+.env
+.env.backup
+/app
+/app.exe
+resume-builder-api
+storage/logs/*.log
