@@ -1,3 +1,9 @@
+<script lang="ts">
+// Module scope on the server: persists across SSR requests in one process,
+// so the demo token is reused until shortly before it expires.
+let cachedToken: { value: string, expiresAt: number } | undefined
+</script>
+
 <script setup lang="ts">
 import type { Education, Employer, Highlight, Skill, Subject } from '~/types'
 
@@ -20,11 +26,14 @@ const { data } = await useAsyncData<ResumeData>('resume', async () => {
   const subjectId = config.subjectId as string
   const $api = useRequestFetch()
 
-  const login = await $api<LoginResponse>(`${base}/auth/login`, {
-    method: 'POST',
-    body: { email: config.demoEmail, password: config.demoPassword },
-  })
-  const headers = { Authorization: `Bearer ${login.access_token}` }
+  if (!cachedToken || cachedToken.expiresAt <= Date.now() + 60_000) {
+    const login = await $api<LoginResponse>(`${base}/auth/login`, {
+      method: 'POST',
+      body: { email: config.demoEmail, password: config.demoPassword },
+    })
+    cachedToken = { value: login.access_token, expiresAt: Date.now() + (login.expires_in ?? 3600) * 1000 }
+  }
+  const headers = { Authorization: `Bearer ${cachedToken.value}` }
   const list = <T>(path: string) => $api<Paginated<T>>(`${base}${path}`, { headers })
 
   const subject = await $api<Subject>(`${base}/subjects/${subjectId}`, { headers })
