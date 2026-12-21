@@ -27,7 +27,7 @@ pub struct StoreUser {
     pub email: String,
     #[validate(required, min_length(8), max_length(255))]
     pub password: Password,
-    #[validate(one_of("admin", "basic"))]
+    #[validate(one_of(["admin", "basic"]))]
     pub role: Option<UserRole>,
 }
 
@@ -39,7 +39,7 @@ pub struct UpdateUser {
     pub email: String,
     #[validate(min_length(8), max_length(255))]
     pub password: Sometimes<Option<Password>>,
-    #[validate(one_of("admin", "basic"))]
+    #[validate(one_of(["admin", "basic"]))]
     pub role: Sometimes<Option<UserRole>>,
 }
 
