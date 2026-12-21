@@ -3,34 +3,55 @@ import type { Education, Employer, Highlight, Skill, Subject } from '~/types'
 
 interface Paginated<T> { items: T[] }
 interface LoginResponse { access_token: string, expires_in: number }
+interface ResumeData {
+  subject: Subject
+  skills: Skill[]
+  highlights: Highlight[]
+  employers: Employer[]
+  educations: Education[]
+}
 
-const config = useRuntimeConfig()
-const base = config.apiBaseUrl as string
-const subjectId = config.subjectId as string
+// Runs once on the server during SSR; useAsyncData ships the result to the
+// client as payload, so the browser never re-runs the fetcher (where the
+// server-only credentials would be undefined).
+const { data } = await useAsyncData<ResumeData>('resume', async () => {
+  const config = useRuntimeConfig()
+  const base = config.apiBaseUrl as string
+  const subjectId = config.subjectId as string
+  const $api = useRequestFetch()
 
-// Runs on the server during SSR: the demo credentials never reach the browser.
-const login = await $fetch<LoginResponse>(`${base}/auth/login`, {
-  method: 'POST',
-  body: { email: config.demoEmail, password: config.demoPassword },
+  const login = await $api<LoginResponse>(`${base}/auth/login`, {
+    method: 'POST',
+    body: { email: config.demoEmail, password: config.demoPassword },
+  })
+  const headers = { Authorization: `Bearer ${login.access_token}` }
+  const list = <T>(path: string) => $api<Paginated<T>>(`${base}${path}`, { headers })
+
+  const subject = await $api<Subject>(`${base}/subjects/${subjectId}`, { headers })
+  const [skills, highlights, employers, educations] = await Promise.all([
+    list<Skill>(`/subjects/${subjectId}/skills?per_page=100`),
+    list<Highlight>(`/subjects/${subjectId}/highlights?per_page=100`),
+    list<Employer>(`/subjects/${subjectId}/employers?per_page=100`),
+    list<Education>(`/subjects/${subjectId}/educations?per_page=100`),
+  ])
+
+  for (const employer of employers.items) {
+    employer.highlights = (await list<Highlight>(`/subjects/${subjectId}/employers/${employer.id}/highlights?per_page=100`)).items
+  }
+  for (const education of educations.items) {
+    education.highlights = (await list<Highlight>(`/subjects/${subjectId}/educations/${education.id}/highlights?per_page=100`)).items
+  }
+
+  return {
+    subject,
+    skills: skills.items,
+    highlights: highlights.items,
+    employers: employers.items,
+    educations: educations.items,
+  }
 })
-const headers = { Authorization: `Bearer ${login.access_token}` }
-const list = <T>(path: string) => $fetch<Paginated<T>>(`${base}${path}`, { headers })
 
-const subject = await $fetch<Subject>(`${base}/subjects/${subjectId}`, { headers })
-const [skills, highlights, employers, educations] = await Promise.all([
-  list<Skill>(`/subjects/${subjectId}/skills?per_page=100`),
-  list<Highlight>(`/subjects/${subjectId}/highlights?per_page=100`),
-  list<Employer>(`/subjects/${subjectId}/employers?per_page=100`),
-  list<Education>(`/subjects/${subjectId}/educations?per_page=100`),
-])
-
-for (const employer of employers.items) {
-  employer.highlights = (await list<Highlight>(`/subjects/${subjectId}/employers/${employer.id}/highlights?per_page=100`)).items
-}
-for (const education of educations.items) {
-  education.highlights = (await list<Highlight>(`/subjects/${subjectId}/educations/${education.id}/highlights?per_page=100`)).items
-}
-
+const subject = data.value!.subject
 const fullName = [subject.first_name, subject.last_name].filter(Boolean).join(' ')
 useSeoMeta({ title: `${fullName} — Résumé` })
 </script>
@@ -42,15 +63,15 @@ useSeoMeta({ title: `${fullName} — Résumé` })
       <h2>Summary</h2>
       <p>{{ subject.overview }}</p>
     </section>
-    <ExperienceList v-if="employers.items.length" :employers="employers.items" />
-    <SkillChips v-if="skills.items.length" :skills="skills.items" />
-    <section v-if="highlights.items.length">
+    <ExperienceList v-if="data!.employers.length" :employers="data!.employers" />
+    <SkillChips v-if="data!.skills.length" :skills="data!.skills" />
+    <section v-if="data!.highlights.length">
       <h2>Highlights</h2>
       <ul>
-        <li v-for="item in highlights.items" :key="item.id">{{ item.content }}</li>
+        <li v-for="item in data!.highlights" :key="item.id">{{ item.content }}</li>
       </ul>
     </section>
-    <EducationList v-if="educations.items.length" :educations="educations.items" />
+    <EducationList v-if="data!.educations.length" :educations="data!.educations" />
     <footer>Rendered server-side from the Resume Builder API.</footer>
   </main>
 </template>
