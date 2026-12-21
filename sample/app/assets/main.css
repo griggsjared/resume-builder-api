@@ -1,0 +1,74 @@
+:root {
+  --ink: #17202a;
+  --muted: #5b6b7a;
+  --accent: #0f766e;
+  --line: #e3e8ec;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--ink);
+  background: #eef1f3;
+}
+
+main {
+  max-width: 860px;
+  margin: 2.5rem auto;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 24px rgba(15, 40, 60, .10);
+  overflow: hidden;
+}
+
+header { padding: 2.6rem 3rem 1.8rem; border-top: 6px solid var(--accent); }
+
+h1 { margin: 0; font-size: 2.3rem; font-weight: 750; letter-spacing: -.01em; }
+
+.title { margin-top: .3rem; font-size: 1.15rem; font-weight: 600; color: var(--accent); }
+
+.contact { margin-top: .9rem; font-size: .92rem; color: var(--muted); }
+.contact .sep { margin: 0 .55em; color: #b9c4cc; }
+
+section { padding: 0 3rem; }
+section:last-of-type { padding-bottom: 2.4rem; }
+
+h2 {
+  margin: 1.9rem 0 .9rem;
+  padding: 0;
+  border: 0;
+  font-size: .85rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+p { line-height: 1.6; margin: .4rem 0; }
+
+ul { margin: .45rem 0 .2rem; padding-left: 1.15rem; line-height: 1.55; }
+li { margin: .2rem 0; }
+
+.row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .2rem 1rem; }
+.org { font-size: 1.08rem; font-weight: 700; }
+.dates { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+.place { color: var(--muted); font-size: .95rem; }
+.entry { margin-bottom: 1.3rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+.chip { padding: .32rem .75rem; background: #f0f6f5; border: 1px solid #cfdfdb; border-radius: 999px; font-size: .87rem; }
+.chip small { color: var(--muted); }
+
+footer { padding: 1.2rem 3rem 1.8rem; font-size: .82rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+@media print {
+  body { background: #fff; }
+  main { box-shadow: none; margin: 0; border-radius: 0; }
+}
+
+@media (max-width: 640px) {
+  main { margin: 0; border-radius: 0; }
+  header, section, footer { padding-left: 1.4rem; padding-right: 1.4rem; }
+}
